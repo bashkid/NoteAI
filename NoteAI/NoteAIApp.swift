@@ -2,20 +2,24 @@
 //  NoteAIApp.swift
 //  NoteAI
 //
-//  Created by Rohit Kumar on 10/07/26.
+//  Application entry point. Builds the composition root (`AppEnvironment`) and
+//  injects it — together with the SwiftData container — into the view hierarchy.
 //
 
 import SwiftUI
-import CoreData
+import SwiftData
 
 @main
 struct NoteAIApp: App {
-    let persistenceController = PersistenceController.shared
+    /// The single composition root for the running app. Held as `@State` so it
+    /// lives for the whole app lifetime.
+    @State private var appEnvironment = AppEnvironment.live()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                .environment(appEnvironment)
+                .modelContainer(appEnvironment.modelContainer)
         }
     }
 }

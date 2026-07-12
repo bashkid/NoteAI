@@ -5,6 +5,11 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>audio</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Aether records audio so you can capture voice notes and transcribe them into text on your device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Aether transcribes your voice notes into text. Transcription is performed on your device.</string>
 </dict>
 </plist>
