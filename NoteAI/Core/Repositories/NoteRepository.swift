@@ -23,6 +23,14 @@ protocol NoteRepositoryProtocol: AnyObject {
     /// Look up a single note by its stable identifier.
     func note(with id: UUID) throws -> Note?
 
+    /// Create a nested sub-page under a parent note.
+    @discardableResult
+    func createSubpage(of parent: Note) -> Note
+
+    /// Create a note with a given title (used when following an unresolved link).
+    @discardableResult
+    func createNote(titled title: String) -> Note
+
     /// Insert an attachment and associate it with a note.
     func addAttachment(_ attachment: Attachment, to note: Note)
 
@@ -98,6 +106,23 @@ final class NoteRepository: NoteRepositoryProtocol {
         var descriptor = FetchDescriptor<Note>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
+    }
+
+    @discardableResult
+    func createSubpage(of parent: Note) -> Note {
+        let note = Note(folder: parent.folder, parent: parent)
+        context.insert(note)
+        parent.updatedAt = .now
+        trySave()
+        return note
+    }
+
+    @discardableResult
+    func createNote(titled title: String) -> Note {
+        let note = Note(title: title)
+        context.insert(note)
+        trySave()
+        return note
     }
 
     func addAttachment(_ attachment: Attachment, to note: Note) {

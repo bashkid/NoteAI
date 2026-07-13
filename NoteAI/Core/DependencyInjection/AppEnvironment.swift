@@ -20,12 +20,15 @@ final class AppEnvironment {
     let noteRepository: any NoteRepositoryProtocol
     let folderRepository: any FolderRepositoryProtocol
     let tagRepository: any TagRepositoryProtocol
+    let blockRepository: any BlockRepositoryProtocol
+    let chatRepository: any ChatRepositoryProtocol
 
     // MARK: Security & AI
 
     let apiKeyStore: APIKeyStore
     let aiConfiguration: AIConfigurationService
     let appLock: AppLockService
+    let semanticIndex: SemanticIndexService
 
     /// The main-thread context all repositories share, so UI and repositories
     /// observe a single, consistent object graph.
@@ -41,11 +44,14 @@ final class AppEnvironment {
         self.noteRepository = NoteRepository(context: context)
         self.folderRepository = FolderRepository(context: context)
         self.tagRepository = TagRepository(context: context)
+        self.blockRepository = BlockRepository(context: context)
+        self.chatRepository = ChatRepository(context: context)
 
         let keyStore = APIKeyStore(store: secretStore)
         self.apiKeyStore = keyStore
         self.aiConfiguration = AIConfigurationService(context: context, apiKeys: keyStore, session: session)
         self.appLock = AppLockService()
+        self.semanticIndex = SemanticIndexService(context: context, embedder: NLEmbeddingService())
     }
 
     /// Production environment backed by the on-disk store.

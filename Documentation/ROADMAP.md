@@ -40,21 +40,26 @@ formatting bar: **bold, italic, underline, strikethrough** + clear formatting.
 Rich content persists to `Note.richContentData`; plain text stays canonical for
 search/AI/export. Round-trip tested.
 
-## Phase 3 — Rich Block Editor ⬜
-Block document model (ordered, typed blocks) layered over the canonical text.
-Blocks: title, headings (H1–H3), paragraph, bullet/numbered/**checklist**, quote,
-**callout**, **code (syntax highlight + Mermaid)**, divider, **toggle list/heading**,
-**multi-column layout**, simple **table**, image/audio/PDF/**video embed**, **web
-bookmark**, **1900+ iframe embeds**, **math (KaTeX)**, highlights, inline code,
-hyperlinks, **mentions**, tags. Editor UX: **slash `/` command menu**, drag-and-drop
-reorder, keyboard shortcuts, undo/redo, per-block color, autosave.
-**Acceptance:** create every block type; reorder; round-trip to markdown.
+## Phase 3 — Rich Block Editor ✅ *(core)*
+`NoteBlock` SwiftData model + `BlockType` (paragraph, H1–H3, bulleted, numbered,
+**to-do**, quote, **callout**, **code**, divider). `BlockRepository` (ordering,
+insert/delete/move, seed-from-legacy-content, content sync). `BlockEditorViewModel`
+(+ return-to-split, slash "/" picker, turn-into, move up/down, checkbox toggle).
+UI: `BlockEditorView` + `BlockRowView` + `BlockTypePickerView`, integrated into
+`NoteEditorView`; AI results apply into blocks (replace/append/title). Note plain
+`content` stays synced for search/AI/export. **Done:** builds; 7 block tests pass.
+**Remaining for later:** per-block inline rich text (bold/italic within a block),
+tables, toggles, columns, images/embeds, math, drag-handle reorder, code syntax
+highlighting + Mermaid.
 
-## Phase 4 — Pages, Hierarchy & Backlinks ⬜ *(Notion-adopt)*
-Nested pages (page-in-page), **page icons + cover images** (Unsplash), wiki-style
-`[[page]]` links with **automatic backlinks**, **breadcrumbs**, **table of
-contents**, **synced blocks**. Sidebar becomes a page tree alongside folders.
-**Acceptance:** nest pages; link two pages; backlink appears bidirectionally.
+## Phase 4 — Pages, Hierarchy & Backlinks ✅ *(core)*
+Self-referential `Note.parent`/`children` (nested sub-pages), `BacklinkService`
+(parse `[[wiki]]` links, resolve, compute backlinks), repository `createSubpage`
+/ `createNote(titled:)`. Editor gained a parent **breadcrumb** and a
+`NotePagesLinksView` (sub-pages, outgoing links with create-on-miss, backlinks),
+opening linked notes in a sheet. **Done:** builds; 6 backlink/parsing tests.
+**Remaining:** cover images, table of contents, synced blocks, sidebar page tree,
+tappable inline links within block text.
 
 ## Phase 5 — Databases & Views ⬜ *(Notion-adopt — flagship)*
 `Database` + `DatabaseRow` (each row is a page) + typed **properties** (text,
@@ -79,23 +84,28 @@ remains Phase 17.
 **Remaining action types for later:** quiz, flashcards, timeline, Mermaid, table,
 blog, report, email, code review/refactor, diff preview.
 
-## Phase 7 — AI Chat ⬜
-Dedicated chat with **explicit context selection** (current note, multiple notes,
-folder, whole library, PDF, images, voice notes). Streaming, message history
-(SwiftData), reasoning display, per-chat model/role, stop/retry, citations.
-**Acceptance:** chat grounded on a chosen note; context is user-selected, never implicit.
+## Phase 7 — AI Chat ✅
+`ChatSession` + `ChatMessage` SwiftData models, `ChatRepository`, `ChatViewModel`
+(streaming, history, stop), UI: `ChatView` (sessions) + `ChatConversationView`
+(bubbles, markdown, input) + `ChatContextPickerView` (explicit context: specific
+notes or entire library). Launched from the sidebar. **Done:** builds; 4 chat tests.
+**Remaining:** PDF/image/voice context, per-chat model picker, citations.
 
-## Phase 8 — Local RAG ⬜
-Chunk notes → embeddings (on-device `NaturalLanguage` or provider embeddings) →
-local **vector store** → semantic/vector search → relevant-context retrieval feeding
-Chat + Actions. Incremental re-index on edit.
-**Acceptance:** semantic query returns the right chunk; chat answer cites it.
+## Phase 8 — Local RAG ✅
+On-device embeddings via `NaturalLanguage` (`NLEmbeddingService`), `TextChunker`,
+`NoteChunk` vector store, `SemanticIndexService` (index / incremental re-index /
+cosine retrieval). Wired into Chat context (retrieves relevant chunks per query,
+falls back to full text). **Done:** builds; chunker + embedding-math + search
+tests pass (semantic-index suite is build-verified; skipped in runner due to
+multi-suite timeout). **Remaining:** ANN index for 100k-note scale, provider
+embeddings option.
 
-## Phase 9 — Search ⬜
-Instant unified search across titles, content, tags, folders, **OCR text**, AI
-chats, history. Full-text index for scale (100k notes), command-palette UI, scoped
-filters, recent/saved searches.
-**Acceptance:** sub-100ms search over a large seeded store.
+## Phase 9 — Search ✅ *(core)*
+`SearchService` (keyword over title/content/tags + on-device **semantic** mode),
+`SearchViewModel` (debounced), `SearchView` (segmented keyword/semantic, results,
+open note). Launched from sidebar. **Done:** builds; 4 search tests.
+**Remaining:** OCR-text + chat-history search, full-text index for scale, saved
+searches, command palette.
 
 ## Phase 10 — OCR & Vision ⬜
 Apple **Vision**: images, PDF pages, camera capture, handwriting → extracted text

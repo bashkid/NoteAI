@@ -22,8 +22,12 @@ enum PersistenceController {
         Folder.self,
         Tag.self,
         Attachment.self,
+        NoteBlock.self,
         AIProviderConfig.self,
-        ModelAssignment.self
+        ModelAssignment.self,
+        ChatSession.self,
+        ChatMessage.self,
+        NoteChunk.self
     ]
 
     static let schema = Schema(models)

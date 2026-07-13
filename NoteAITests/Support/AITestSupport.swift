@@ -48,6 +48,21 @@ final class MockURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+/// A deterministic embedder for testing the vector index without the on-device
+/// NL model. Embeds text as bag-of-words counts over a fixed vocabulary.
+final class StubEmbedder: EmbeddingServiceProtocol, @unchecked Sendable {
+    private let vocabulary = ["apple", "banana", "cloud", "dog", "note", "meeting"]
+    var isAvailable: Bool { true }
+
+    func embed(_ text: String) -> [Float]? {
+        let lower = text.lowercased()
+        let vector = vocabulary.map { word -> Float in
+            Float(lower.components(separatedBy: word).count - 1)
+        }
+        return vector.contains(where: { $0 > 0 }) ? vector : [0, 0, 0, 0, 0, 0.0001]
+    }
+}
+
 /// A `SecretStoring` implementation kept entirely in memory for deterministic tests.
 final class InMemorySecretStore: SecretStoring, @unchecked Sendable {
     private let lock = NSLock()

@@ -24,6 +24,8 @@ struct SidebarView: View {
     @State private var isPresentingNewFolder = false
     @State private var newFolderName = ""
     @State private var isPresentingSettings = false
+    @State private var isPresentingChat = false
+    @State private var isPresentingSearch = false
 
     var body: some View {
         List(selection: $selectedScope) {
@@ -67,6 +69,20 @@ struct SidebarView: View {
                     Label("New Folder", systemImage: "folder.badge.plus")
                 }
             }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingChat = true
+                } label: {
+                    Label("AI Chat", systemImage: "sparkles")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPresentingSearch = true
+                } label: {
+                    Label("Search", systemImage: "magnifyingglass")
+                }
+            }
             ToolbarItem(placement: settingsPlacement) {
                 Button {
                     isPresentingSettings = true
@@ -77,6 +93,12 @@ struct SidebarView: View {
         }
         .sheet(isPresented: $isPresentingSettings) {
             SettingsView()
+        }
+        .sheet(isPresented: $isPresentingChat) {
+            ChatView()
+        }
+        .sheet(isPresented: $isPresentingSearch) {
+            SearchView()
         }
         .alert("New Folder", isPresented: $isPresentingNewFolder) {
             TextField("Folder name", text: $newFolderName)

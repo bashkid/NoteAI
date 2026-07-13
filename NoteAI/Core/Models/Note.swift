@@ -51,6 +51,15 @@ final class Note {
     @Relationship(deleteRule: .cascade, inverse: \Attachment.note)
     var attachments: [Attachment]
 
+    @Relationship(deleteRule: .cascade, inverse: \NoteBlock.note)
+    var blocks: [NoteBlock]
+
+    /// Parent note, for nested sub-pages.
+    var parent: Note?
+
+    @Relationship(deleteRule: .nullify, inverse: \Note.parent)
+    var children: [Note]
+
     init(
         id: UUID = UUID(),
         title: String = "",
@@ -66,7 +75,10 @@ final class Note {
         iconName: String? = nil,
         folder: Folder? = nil,
         tags: [Tag] = [],
-        attachments: [Attachment] = []
+        attachments: [Attachment] = [],
+        blocks: [NoteBlock] = [],
+        parent: Note? = nil,
+        children: [Note] = []
     ) {
         self.id = id
         self.title = title
@@ -83,6 +95,9 @@ final class Note {
         self.folder = folder
         self.tags = tags
         self.attachments = attachments
+        self.blocks = blocks
+        self.parent = parent
+        self.children = children
     }
 }
 

@@ -2,11 +2,10 @@
 //  NoteEditorView.swift
 //  NoteAI
 //
-//  The note editing surface: a title field plus a rich-text body backed by an
-//  `AttributedString`. Supports bold, italic, underline and strikethrough via a
-//  keyboard formatting bar (and the system edit menu), with debounced autosave.
-//  The full block editor (headings, checklists, tables, callouts, …) builds on
-//  this in Phase 3.
+//  The note editing surface: a title field plus a block-based document editor
+//  (headings, lists, to-dos, quotes, callouts, code, dividers) with a slash
+//  insert menu. AI actions run on the note and their results are applied back
+//  into the block document.
 //
 
 import SwiftUI
@@ -16,33 +15,28 @@ struct NoteEditorView: View {
     let note: Note
 
     @Environment(AppEnvironment.self) private var appEnv
-    @Environment(\.fontResolutionContext) private var fontContext
-
     @State private var model: NoteEditorViewModel?
+    @State private var blockVM: BlockEditorViewModel?
     @State private var isShowingInspector = false
     @State private var aiAction: AIAction?
-
-    @State private var attributed: AttributedString
-    @State private var selection = AttributedTextSelection()
-
-    init(note: Note) {
-        self.note = note
-        _attributed = State(initialValue: NoteEditorView.initialContent(for: note))
-    }
-
-    /// Seed the editor from stored rich text, falling back to plain content.
-    private static func initialContent(for note: Note) -> AttributedString {
-        if let data = note.richContentData, let decoded = RichTextCodec.decode(data) {
-            return decoded
-        }
-        return AttributedString(note.content)
-    }
+    @State private var openedNote: Note?
 
     var body: some View {
         @Bindable var note = note
 
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                if let parent = note.parent {
+                    Button {
+                        openedNote = parent
+                    } label: {
+                        Label(parent.displayTitle, systemImage: "chevron.left")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 TextField("Title", text: $note.title, axis: .vertical)
                     .font(.largeTitle.bold())
                     .sentenceCapitalization()
@@ -58,21 +52,13 @@ struct NoteEditorView: View {
 
                 Divider()
 
-                TextEditor(text: $attributed, selection: $selection)
-                    .font(.body)
-                    .frame(minHeight: 320)
-                    .scrollDisabled(true)
-                    .overlay(alignment: .topLeading) {
-                        if attributed.characters.isEmpty {
-                            Text("Start writing…")
-                                .foregroundStyle(.tertiary)
-                                .padding(.top, 8)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    .onChange(of: attributed) { _, newValue in
-                        model?.updateContent(newValue)
-                    }
+                if let blockVM {
+                    BlockEditorView(vm: blockVM)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+
+                NotePagesLinksView(note: note) { openedNote = $0 }
             }
             .padding(DS.Spacing.lg)
         }
@@ -87,8 +73,18 @@ struct NoteEditorView: View {
             }
         }
         .sheet(item: $aiAction) { action in
-            AIActionResultView(action: action, input: String(attributed.characters)) { mode, text in
+            AIActionResultView(action: action, input: note.content) { mode, text in
                 applyResult(mode, text)
+            }
+        }
+        .sheet(item: $openedNote) { linked in
+            NavigationStack {
+                NoteEditorView(note: linked)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { openedNote = nil }
+                        }
+                    }
             }
         }
         .task {
@@ -99,11 +95,17 @@ struct NoteEditorView: View {
                     tagRepository: appEnv.tagRepository
                 )
             }
+            if blockVM == nil {
+                blockVM = BlockEditorViewModel(note: note, repository: appEnv.blockRepository)
+            }
         }
-        .onDisappear { model?.saveNow() }
+        .onDisappear {
+            blockVM?.flush()
+            model?.saveNow()
+        }
     }
 
-    // MARK: Toolbars
+    // MARK: Toolbar
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
@@ -113,6 +115,7 @@ struct NoteEditorView: View {
                     Section(group.title) {
                         ForEach(group.actions) { action in
                             Button {
+                                blockVM?.flush()
                                 aiAction = action
                             } label: {
                                 Label(action.title, systemImage: action.systemImage)
@@ -144,26 +147,6 @@ struct NoteEditorView: View {
                 Image(systemName: "info.circle")
             }
         }
-
-        #if os(iOS)
-        ToolbarItemGroup(placement: .keyboard) {
-            formatButton("Bold", systemImage: "bold", isActive: isBoldActive, action: toggleBold)
-            formatButton("Italic", systemImage: "italic", isActive: isItalicActive, action: toggleItalic)
-            formatButton("Underline", systemImage: "underline", isActive: isUnderlineActive, action: toggleUnderline)
-            formatButton("Strikethrough", systemImage: "strikethrough", isActive: isStrikethroughActive, action: toggleStrikethrough)
-            Spacer()
-            Button("Clear Formatting", systemImage: "eraser", action: clearFormatting)
-                .labelStyle(.iconOnly)
-        }
-        #endif
-    }
-
-    private func formatButton(_ title: String, systemImage: String, isActive: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.iconOnly)
-        }
-        .tint(isActive ? .accentColor : .primary)
     }
 
     private var statusBar: some View {
@@ -184,67 +167,6 @@ struct NoteEditorView: View {
         .animation(.easeInOut(duration: DS.Duration.quick), value: model?.didSaveRecently)
     }
 
-    // MARK: Formatting state
-
-    private var typingAttributes: AttributeContainer {
-        selection.typingAttributes(in: attributed)
-    }
-
-    private var isBoldActive: Bool {
-        (typingAttributes.font ?? .default).resolve(in: fontContext).isBold
-    }
-
-    private var isItalicActive: Bool {
-        (typingAttributes.font ?? .default).resolve(in: fontContext).isItalic
-    }
-
-    private var isUnderlineActive: Bool {
-        typingAttributes.underlineStyle != nil
-    }
-
-    private var isStrikethroughActive: Bool {
-        typingAttributes.strikethroughStyle != nil
-    }
-
-    // MARK: Formatting actions
-
-    private func toggleBold() {
-        let target = !isBoldActive
-        attributed.transformAttributes(in: &selection) { container in
-            container.font = (container.font ?? .default).bold(target)
-        }
-    }
-
-    private func toggleItalic() {
-        let target = !isItalicActive
-        attributed.transformAttributes(in: &selection) { container in
-            container.font = (container.font ?? .default).italic(target)
-        }
-    }
-
-    private func toggleUnderline() {
-        let target: Text.LineStyle? = isUnderlineActive ? nil : .single
-        attributed.transformAttributes(in: &selection) { container in
-            container.underlineStyle = target
-        }
-    }
-
-    private func toggleStrikethrough() {
-        let target: Text.LineStyle? = isStrikethroughActive ? nil : .single
-        attributed.transformAttributes(in: &selection) { container in
-            container.strikethroughStyle = target
-        }
-    }
-
-    private func clearFormatting() {
-        attributed.transformAttributes(in: &selection) { container in
-            container.font = .default
-            container.underlineStyle = nil
-            container.strikethroughStyle = nil
-            container.foregroundColor = nil
-        }
-    }
-
     // MARK: AI result application
 
     private func applyResult(_ mode: AIAction.ApplyMode, _ text: String) {
@@ -252,11 +174,9 @@ struct NoteEditorView: View {
         guard !trimmed.isEmpty else { return }
         switch mode {
         case .replace:
-            attributed = AttributedString(trimmed)
+            blockVM?.replaceAllText(with: trimmed)
         case .append:
-            let existing = String(attributed.characters)
-            let joined = existing.isEmpty ? trimmed : existing + "\n\n" + trimmed
-            attributed = AttributedString(joined)
+            blockVM?.appendParagraphs(from: trimmed)
         case .title:
             note.title = String(trimmed.prefix(120))
             model?.contentDidChange()
