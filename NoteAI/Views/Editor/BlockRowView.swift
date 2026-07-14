@@ -2,9 +2,9 @@
 //  BlockRowView.swift
 //  NoteAI
 //
-//  Renders and edits a single note block, styled per block type, with a leading
-//  affordance (bullet, number, checkbox, quote bar) and a context menu for
-//  turn-into / move / delete.
+//  Renders and edits a single note block, dispatching by type to text, media,
+//  bookmark, web-rendered (equation/mermaid) and structural (ToC / breadcrumb /
+//  page link) presentations.
 //
 
 import SwiftUI
@@ -13,26 +13,36 @@ struct BlockRowView: View {
     @Bindable var block: NoteBlock
     let vm: BlockEditorViewModel
     @FocusState.Binding var focused: UUID?
+    var onOpenNote: (Note) -> Void
 
     var body: some View {
-        Group {
-            if block.type == .divider {
-                dividerRow
-            } else {
-                textRow
-            }
+        content
+            .contextMenu { contextMenu }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch block.type {
+        case .divider:
+            Divider().padding(.vertical, DS.Spacing.sm)
+        case .image, .video, .audio, .file:
+            MediaBlockView(block: block, vm: vm)
+        case .bookmark:
+            BookmarkBlockView(block: block, vm: vm)
+        case .equation, .mermaid:
+            WebRenderBlockView(block: block, vm: vm, focused: $focused)
+        case .tableOfContents:
+            TableOfContentsBlockView(vm: vm) { focused = $0.id }
+        case .breadcrumb:
+            BreadcrumbBlockView(note: vm.note, onOpen: onOpenNote)
+        case .page, .linkToPage:
+            PageLinkBlockView(block: block, vm: vm, onOpen: onOpenNote)
+        default:
+            textRow
         }
-        .contextMenu { contextMenu }
     }
 
-    // MARK: Rows
-
-    private var dividerRow: some View {
-        Divider()
-            .padding(.vertical, DS.Spacing.sm)
-            .contentShape(Rectangle())
-            .onTapGesture { focused = nil }
-    }
+    // MARK: Text row
 
     private var textRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
@@ -47,18 +57,24 @@ struct BlockRowView: View {
     private var leadingAffordance: some View {
         switch block.type {
         case .bulleted:
-            Text("•").font(.body).foregroundStyle(.secondary).frame(width: 18, alignment: .center)
+            Text("•").foregroundStyle(.secondary).frame(width: 18)
         case .numbered:
-            Text("\(vm.displayNumber(for: block)).").font(.body).foregroundStyle(.secondary)
-                .frame(minWidth: 20, alignment: .trailing)
+            Text("\(vm.displayNumber(for: block)).").foregroundStyle(.secondary).frame(minWidth: 20, alignment: .trailing)
         case .todo:
-            Button {
-                vm.toggleCheck(block)
-            } label: {
+            Button { vm.toggleCheck(block) } label: {
                 Image(systemName: block.isChecked ? "checkmark.square.fill" : "square")
                     .foregroundStyle(block.isChecked ? Color.accentColor : .secondary)
             }
             .buttonStyle(.plain)
+        case .toggle, .toggleHeading:
+            Button { block.isCollapsed.toggle() } label: {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(.degrees(block.isCollapsed ? 0 : 90))
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+            .frame(width: 18)
         case .callout:
             Image(systemName: "lightbulb.fill").foregroundStyle(.yellow).frame(width: 20)
         default:
@@ -69,20 +85,16 @@ struct BlockRowView: View {
     private var editor: some View {
         TextField(block.type.placeholder, text: $block.text, axis: .vertical)
             .font(block.type.font)
-            .foregroundStyle(foregroundStyle)
+            .foregroundStyle((block.type == .todo && block.isChecked) ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             .strikethrough(block.type == .todo && block.isChecked)
             .focused($focused, equals: block.id)
             .onChange(of: block.text) { vm.textDidChange(in: block) }
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var foregroundStyle: HierarchicalShapeStyle {
-        (block.type == .todo && block.isChecked) ? .secondary : .primary
-    }
-
     private var rowVerticalPadding: CGFloat {
         switch block.type {
-        case .heading1, .heading2, .heading3: return DS.Spacing.sm
+        case .heading1, .heading2, .heading3, .heading4, .toggleHeading: return DS.Spacing.sm
         default: return DS.Spacing.xxs
         }
     }
@@ -92,11 +104,13 @@ struct BlockRowView: View {
     @ViewBuilder
     private var contextMenu: some View {
         Menu("Turn Into") {
-            ForEach(BlockType.allCases) { type in
-                Button {
-                    vm.convert(block, to: type)
-                } label: {
-                    Label(type.displayName, systemImage: type.systemImage)
+            ForEach(BlockType.Category.allCases) { category in
+                Section(category.rawValue) {
+                    ForEach(BlockType.allCases.filter { $0.category == category }) { type in
+                        Button { vm.convert(block, to: type) } label: {
+                            Label(type.displayName, systemImage: type.systemImage)
+                        }
+                    }
                 }
             }
         }

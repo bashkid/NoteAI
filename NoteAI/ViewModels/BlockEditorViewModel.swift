@@ -22,11 +22,13 @@ final class BlockEditorViewModel {
     var slashTargetID: UUID?
 
     private let repository: any BlockRepositoryProtocol
+    private let noteRepository: any NoteRepositoryProtocol
     private var syncTask: Task<Void, Never>?
 
-    init(note: Note, repository: any BlockRepositoryProtocol) {
+    init(note: Note, repository: any BlockRepositoryProtocol, noteRepository: any NoteRepositoryProtocol) {
         self.note = note
         self.repository = repository
+        self.noteRepository = noteRepository
         reload()
     }
 
@@ -163,6 +165,55 @@ final class BlockEditorViewModel {
         }
         reload()
         repository.syncContent(of: note)
+    }
+
+    // MARK: Media & links
+
+    /// Attach binary media to a block, creating an `Attachment` on the note.
+    func attachMedia(data: Data, filename: String, kind: AttachmentKind, to block: NoteBlock) {
+        let attachment = Attachment(filename: filename, kind: kind, data: data)
+        block.attachmentID = attachment.id
+        noteRepository.addAttachment(attachment, to: note)
+        reload()
+    }
+
+    func attachment(for block: NoteBlock) -> Attachment? {
+        guard let id = block.attachmentID else { return nil }
+        return note.attachments.first { $0.id == id }
+    }
+
+    func setURL(_ url: String, on block: NoteBlock) {
+        block.urlString = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        flush()
+    }
+
+    /// Create a nested sub-page linked from a `.page` block.
+    @discardableResult
+    func createLinkedPage(for block: NoteBlock, title: String = "Untitled") -> Note {
+        let child = noteRepository.createSubpage(of: note)
+        child.title = title
+        block.urlString = child.id.uuidString
+        flush()
+        return child
+    }
+
+    /// Link an existing note from a `.linkToPage` block.
+    func linkExistingNote(_ target: Note, on block: NoteBlock) {
+        block.urlString = target.id.uuidString
+        flush()
+    }
+
+    func linkedNote(for block: NoteBlock) -> Note? {
+        guard let raw = block.urlString, let id = UUID(uuidString: raw) else { return nil }
+        return try? noteRepository.note(with: id)
+    }
+
+    /// Heading blocks in document order, for the table of contents.
+    var headings: [NoteBlock] {
+        blocks.filter {
+            $0.type == .heading1 || $0.type == .heading2 || $0.type == .heading3 ||
+            $0.type == .heading4 || $0.type == .toggleHeading
+        }
     }
 
     // MARK: Display helpers

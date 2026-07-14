@@ -10,12 +10,13 @@ import SwiftUI
 
 struct BlockEditorView: View {
     let vm: BlockEditorViewModel
+    var onOpenNote: (Note) -> Void
     @FocusState private var focused: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(vm.blocks) { block in
-                BlockRowView(block: block, vm: vm, focused: $focused)
+                BlockRowView(block: block, vm: vm, focused: $focused, onOpenNote: onOpenNote)
             }
 
             Button {

@@ -53,7 +53,7 @@ struct NoteEditorView: View {
                 Divider()
 
                 if let blockVM {
-                    BlockEditorView(vm: blockVM)
+                    BlockEditorView(vm: blockVM) { openedNote = $0 }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -96,7 +96,11 @@ struct NoteEditorView: View {
                 )
             }
             if blockVM == nil {
-                blockVM = BlockEditorViewModel(note: note, repository: appEnv.blockRepository)
+                blockVM = BlockEditorViewModel(
+                    note: note,
+                    repository: appEnv.blockRepository,
+                    noteRepository: appEnv.noteRepository
+                )
             }
         }
         .onDisappear {

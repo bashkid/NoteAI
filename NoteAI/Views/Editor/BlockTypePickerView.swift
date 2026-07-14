@@ -2,8 +2,8 @@
 //  BlockTypePickerView.swift
 //  NoteAI
 //
-//  The slash "/" insert-block menu. Presented when the user types "/" in an
-//  empty block; picking a type converts that block.
+//  The slash "/" insert-block menu, organized into Basic / Media / Advanced
+//  categories. Picking a type converts the current empty block.
 //
 
 import SwiftUI
@@ -13,19 +13,24 @@ struct BlockTypePickerView: View {
     var onCancel: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
 
-    private let groups: [(String, [BlockType])] = [
-        ("Basic", [.paragraph, .heading1, .heading2, .heading3]),
-        ("Lists", [.bulleted, .numbered, .todo]),
-        ("Blocks", [.quote, .callout, .code, .divider])
-    ]
+    private var filteredCategories: [(BlockType.Category, [BlockType])] {
+        BlockType.Category.allCases.compactMap { category in
+            let types = BlockType.allCases.filter { type in
+                type.category == category &&
+                (query.isEmpty || type.displayName.localizedCaseInsensitiveContains(query))
+            }
+            return types.isEmpty ? nil : (category, types)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(groups, id: \.0) { group in
-                    Section(group.0) {
-                        ForEach(group.1) { type in
+                ForEach(filteredCategories, id: \.0) { category, types in
+                    Section(category.rawValue) {
+                        ForEach(types) { type in
                             Button {
                                 onSelect(type)
                                 dismiss()
@@ -33,14 +38,14 @@ struct BlockTypePickerView: View {
                                 Label {
                                     Text(type.displayName).foregroundStyle(.primary)
                                 } icon: {
-                                    Image(systemName: type.systemImage)
-                                        .foregroundStyle(Color.accentColor)
+                                    Image(systemName: type.systemImage).foregroundStyle(Color.accentColor)
                                 }
                             }
                         }
                     }
                 }
             }
+            .searchable(text: $query, prompt: "Filter blocks")
             .navigationTitle("Insert Block")
             .inlineNavigationTitle()
             .toolbar {

@@ -48,9 +48,15 @@ insert/delete/move, seed-from-legacy-content, content sync). `BlockEditorViewMod
 UI: `BlockEditorView` + `BlockRowView` + `BlockTypePickerView`, integrated into
 `NoteEditorView`; AI results apply into blocks (replace/append/title). Note plain
 `content` stays synced for search/AI/export. **Done:** builds; 7 block tests pass.
-**Remaining for later:** per-block inline rich text (bold/italic within a block),
-tables, toggles, columns, images/embeds, math, drag-handle reorder, code syntax
-highlighting + Mermaid.
+**Expanded block palette ✅** — categorized insert menu (Basic / Media / Advanced):
+Text, H1–H4, bulleted/numbered/to-do, **toggle**, **page** (sub-page) &
+**link to page**, quote, callout, divider; **image / video / audio / file**
+(attachment-backed with pickers + playback), **web bookmark** (native rich
+preview), code; **table of contents**, **breadcrumb**, **block equation** (KaTeX)
+and **Mermaid** (both via WKWebView), toggle heading.
+**Remaining for later:** per-block inline rich text, real tables, columns, tabs,
+synced blocks, button block, drag-handle reorder, code syntax highlighting,
+offline math/mermaid bundling. **Database blocks (views/charts/linked) → Phase 5.**
 
 ## Phase 4 — Pages, Hierarchy & Backlinks ✅ *(core)*
 Self-referential `Note.parent`/`children` (nested sub-pages), `BacklinkService`

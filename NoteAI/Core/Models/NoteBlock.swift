@@ -22,9 +22,14 @@ final class NoteBlock {
 
     // Type-specific state
     var isChecked: Bool      // .todo
-    var isCollapsed: Bool    // reserved for toggles/future
-    var language: String?    // .code
+    var isCollapsed: Bool    // .toggle / .toggleHeading
+    var language: String?    // .code / .mermaid / .equation
     var colorRaw: String?    // .callout / text color
+
+    /// Links a media block to its `Attachment` (image / video / audio / file).
+    var attachmentID: UUID?
+    /// URL for web bookmarks / video embeds, or the target note id for links.
+    var urlString: String?
 
     var note: Note?
 
@@ -37,6 +42,8 @@ final class NoteBlock {
         isCollapsed: Bool = false,
         language: String? = nil,
         color: PaletteColor? = nil,
+        attachmentID: UUID? = nil,
+        urlString: String? = nil,
         note: Note? = nil
     ) {
         self.id = id
@@ -47,6 +54,8 @@ final class NoteBlock {
         self.isCollapsed = isCollapsed
         self.language = language
         self.colorRaw = color?.rawValue
+        self.attachmentID = attachmentID
+        self.urlString = urlString
         self.note = note
     }
 }
