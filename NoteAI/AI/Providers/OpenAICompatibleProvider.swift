@@ -9,7 +9,7 @@
 
 import Foundation
 
-nonisolated final class OpenAICompatibleProvider: AIProvider {
+nonisolated final class OpenAICompatibleProvider: AIProvider, AudioTranscribing {
     let kind: AIProviderKind
     private let connection: ProviderConnection
     private let session: URLSession
@@ -93,6 +93,55 @@ nonisolated final class OpenAICompatibleProvider: AIProvider {
         }
     }
 
+    // MARK: Audio transcription
+
+    func transcribeAudio(data: Data, filename: String, model: String, language: String?) async throws -> String {
+        let boundary = "NoteAIBoundary-\(UUID().uuidString)"
+        var body = Data()
+
+        func appendField(_ name: String, _ value: String) {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".data(using: .utf8)!)
+            body.append("\(value)\r\n".data(using: .utf8)!)
+        }
+
+        appendField("model", model)
+        appendField("response_format", "json")
+        if let language, !language.isEmpty { appendField("language", language) }
+
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(Self.mimeType(for: filename))\r\n\r\n".data(using: .utf8)!)
+        body.append(data)
+        body.append("\r\n".data(using: .utf8)!)
+        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
+
+        // Build with no JSON content-type, then set the multipart type.
+        var request = try connection.makeRequest(path: "audio/transcriptions", method: "POST")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+
+        let (responseData, response) = try await session.data(for: request)
+        try HTTPSupport.validate(response, data: responseData)
+        do {
+            return try JSONDecoder().decode(TranscriptionResponse.self, from: responseData).text
+        } catch {
+            // Some servers return raw text.
+            if let text = String(data: responseData, encoding: .utf8) { return text }
+            throw AIError.decoding(String(describing: error))
+        }
+    }
+
+    private static func mimeType(for filename: String) -> String {
+        switch (filename as NSString).pathExtension.lowercased() {
+        case "m4a", "mp4": return "audio/m4a"
+        case "mp3": return "audio/mpeg"
+        case "wav": return "audio/wav"
+        case "caf": return "audio/x-caf"
+        default: return "application/octet-stream"
+        }
+    }
+
     // MARK: Encoding / decoding
 
     static func encodeRequest(messages: [AIMessage], model: String, options: ChatOptions, stream: Bool) throws -> Data {
@@ -126,6 +175,8 @@ nonisolated final class OpenAICompatibleProvider: AIProvider {
     }
 
     // MARK: DTOs
+
+    private struct TranscriptionResponse: Decodable { let text: String }
 
     private struct ChatRequest: Encodable {
         let model: String

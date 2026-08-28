@@ -66,6 +66,7 @@ nonisolated enum ModelRole: String, CaseIterable, Codable, Sendable, Identifiabl
     case fast
     case offline
     case cheap
+    case transcription
 
     var id: String { rawValue }
 
@@ -79,6 +80,7 @@ nonisolated enum ModelRole: String, CaseIterable, Codable, Sendable, Identifiabl
         case .fast: return "Fast"
         case .offline: return "Offline"
         case .cheap: return "Cheap"
+        case .transcription: return "Transcription"
         }
     }
 
@@ -92,7 +94,14 @@ nonisolated enum ModelRole: String, CaseIterable, Codable, Sendable, Identifiabl
         case .fast: return "bolt"
         case .offline: return "wifi.slash"
         case .cheap: return "dollarsign.circle"
+        case .transcription: return "waveform"
         }
+    }
+
+    /// Roles that a general-purpose chat model can serve. Transcription needs a
+    /// dedicated audio model, so it is excluded from the blanket default.
+    static var chatRoles: [ModelRole] {
+        allCases.filter { $0 != .transcription }
     }
 }
 

@@ -106,6 +106,27 @@ final class AIConfigurationService {
         )
     }
 
+    // MARK: Audio transcription
+
+    var hasTranscriptionModel: Bool { assignment(for: .transcription) != nil }
+
+    /// Transcribe audio via the configured transcription provider (e.g. Whisper).
+    func transcribeAudio(data: Data, filename: String, language: String? = nil) async throws -> String {
+        guard let assignment = assignment(for: .transcription) else {
+            throw AIError.notSupported("No transcription model configured. Set one in Settings → AI Providers.")
+        }
+        let provider = try provider(for: assignment.kind)
+        guard let audioProvider = provider as? AudioTranscribing else {
+            throw AIError.notSupported("\(assignment.kind.displayName) does not support audio transcription.")
+        }
+        return try await audioProvider.transcribeAudio(
+            data: data,
+            filename: filename,
+            model: assignment.modelID,
+            language: language
+        )
+    }
+
     // MARK: Model discovery
 
     func cachedModels(for kind: AIProviderKind) -> [AIModel] {
@@ -192,9 +213,21 @@ final class AIConfigurationService {
     /// the default used by all AI actions.
     func setDefaultModel(kind: AIProviderKind, modelID: String) {
         setEnabled(true, for: kind)
-        for role in ModelRole.allCases {
+        // Assign to all chat roles; transcription requires a dedicated audio model.
+        for role in ModelRole.chatRoles {
             setAssignment(role: role, kind: kind, modelID: modelID)
         }
+    }
+
+    /// Assign a dedicated audio model for voice-note transcription.
+    func setTranscriptionModel(kind: AIProviderKind, modelID: String) {
+        setEnabled(true, for: kind)
+        setAssignment(role: .transcription, kind: kind, modelID: modelID)
+    }
+
+    var transcriptionModel: (kind: AIProviderKind, modelID: String)? {
+        guard let assignment = assignment(for: .transcription) else { return nil }
+        return (assignment.kind, assignment.modelID)
     }
 
     /// True if the provider has whatever credentials it needs to be used.

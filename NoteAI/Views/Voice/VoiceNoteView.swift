@@ -46,6 +46,7 @@ struct VoiceNoteView: View {
             if model == nil {
                 model = VoiceNoteViewModel(
                     noteRepository: appEnv.noteRepository,
+                    blockRepository: appEnv.blockRepository,
                     aiConfiguration: appEnv.aiConfiguration
                 )
             }
@@ -55,9 +56,20 @@ struct VoiceNoteView: View {
 
     @ViewBuilder
     private func content(_ model: VoiceNoteViewModel) -> some View {
+        @Bindable var model = model
         ScrollView {
             VStack(spacing: DS.Spacing.xl) {
                 recorder(model)
+
+                if model.aiTranscriptionAvailable {
+                    Toggle(isOn: $model.useAICloudTranscription) {
+                        Label("Transcribe with AI", systemImage: "sparkles")
+                            .font(.subheadline)
+                    }
+                    .onChange(of: model.useAICloudTranscription) { _, _ in
+                        Task { await model.retranscribe() }
+                    }
+                }
 
                 if let error = model.errorMessage {
                     Label(error, systemImage: "exclamationmark.triangle")
@@ -69,6 +81,21 @@ struct VoiceNoteView: View {
                 }
 
                 if !model.transcript.isEmpty {
+                    Button {
+                        Task {
+                            if let note = await model.createMeetingNote(in: folder) {
+                                onSave(note)
+                                dismiss()
+                            }
+                        }
+                    } label: {
+                        Label("Create Meeting Notes", systemImage: "sparkles")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!model.canCreateMeetingNotes)
+
                     transcriptSection(model)
                 }
 
@@ -188,7 +215,8 @@ struct VoiceNoteView: View {
         switch model.phase {
         case .idle: return "Tap to start recording"
         case .recording: return "Recording… tap to stop"
-        case .transcribing: return "Transcribing on device…"
+        case .transcribing:
+            return (model.useAICloudTranscription && model.aiTranscriptionAvailable) ? "Transcribing with AI…" : "Transcribing on device…"
         case .summarizing: return "Summarizing…"
         case .ready: return model.transcript.isEmpty ? "Ready to save" : "Review, summarize, or save"
         }

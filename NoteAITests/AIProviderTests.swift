@@ -244,6 +244,23 @@ struct ProviderStreamingTests {
         }
     }
 
+    @Test func audioTranscriptionParsesTextResponse() async throws {
+        MockURLProtocol.responder = { _ in
+            MockURLProtocol.ok(#"{"text":"hello from whisper"}"#)
+        }
+        defer { MockURLProtocol.responder = nil }
+
+        let connection = ProviderConnection(
+            kind: .openAI,
+            baseURL: URL(string: "https://example.com/v1")!,
+            apiKey: "sk",
+            authStyle: .bearer
+        )
+        let provider = OpenAICompatibleProvider(connection: connection, session: MockURLProtocol.makeSession())
+        let text = try await provider.transcribeAudio(data: Data([0x1, 0x2]), filename: "rec.m4a", model: "whisper-1", language: nil)
+        #expect(text == "hello from whisper")
+    }
+
     @MainActor
     @Test func configServiceRefreshCachesDiscoveredModels() async throws {
         MockURLProtocol.responder = { _ in

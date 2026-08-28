@@ -91,6 +91,13 @@ struct ProviderConfigView: View {
                 Button("Set as Default AI Model") { setDefault() }
                     .disabled(chosenModel == nil)
             }
+
+            Section {
+                Button("Set as Transcription Model") { setTranscription() }
+                    .disabled(chosenModel == nil)
+            } footer: {
+                Text("Use a speech-to-text model here (e.g. whisper-1, whisper-large-v3) for higher-quality voice-note transcription than the on-device recognizer.")
+            }
         }
         .navigationTitle(kind.displayName)
         .inlineNavigationTitle()
@@ -141,5 +148,12 @@ struct ProviderConfigView: View {
         saveCredentials()
         configuration.setDefaultModel(kind: kind, modelID: model)
         statusMessage = "\(kind.displayName) · \(model) is now the default AI model."
+    }
+
+    private func setTranscription() {
+        guard let model = chosenModel else { return }
+        saveCredentials()
+        configuration.setTranscriptionModel(kind: kind, modelID: model)
+        statusMessage = "\(kind.displayName) · \(model) is now the transcription model."
     }
 }
